@@ -2,9 +2,6 @@
 
 package faircatch;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
@@ -14,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+
 import javax.swing.BorderFactory;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
@@ -22,6 +20,10 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class TradePanel extends JPanel {
     private static final ObjectMapper mapper = new ObjectMapper();
@@ -41,7 +43,7 @@ public class TradePanel extends JPanel {
 
     private boolean busy;
 
-    // Replacing combo-box models fires selection events. Ignore those events
+    // Replacing combobox models fires selection events. Ignore those events
     // until both team lists have been installed so partial state is not shown.
     private boolean updating;
 

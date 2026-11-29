@@ -2,8 +2,6 @@
 
 package faircatch;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,6 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class SleeperClient {
     private static final String API_BASE_URL = "https://api.sleeper.app/v1";
@@ -47,7 +48,7 @@ public class SleeperClient {
     }
 
     public synchronized CompletableFuture<JsonNode> getPlayers() {
-        // The full player list is large. Share in-flight requests and reuse it
+        // The full player list is large. Share in flight requests and reuse it
         // for a day; a failed request must remain retryable.
         if (playersRequest != null
                 && !playersRequest.isCompletedExceptionally()

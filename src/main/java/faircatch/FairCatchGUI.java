@@ -2,7 +2,6 @@
 
 package faircatch;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Locale;
@@ -22,6 +21,8 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 public class FairCatchGUI extends JFrame {
     private final SleeperClient sleeper = new SleeperClient();

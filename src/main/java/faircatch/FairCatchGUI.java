@@ -1,5 +1,8 @@
+// Builds the window for comparing how NFL player exchanges affect users' team scores.
+
 package faircatch;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.Locale;
@@ -19,8 +22,6 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
-
-import com.fasterxml.jackson.databind.JsonNode;
 
 public class FairCatchGUI extends JFrame {
     private final SleeperClient sleeper = new SleeperClient();
@@ -66,6 +67,13 @@ public class FairCatchGUI extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
+        add(createControls(), BorderLayout.NORTH);
+        add(createContent(), BorderLayout.CENTER);
+        connectActions();
+        setBusy(false);
+    }
+
+    private JPanel createControls() {
         JPanel leagueControls = new JPanel();
         leagueControls.add(new JLabel("League ID:"));
         leagueControls.add(leagueInput);
@@ -84,6 +92,10 @@ public class FairCatchGUI extends JFrame {
         controls.add(leagueControls);
         controls.add(projectionControls);
 
+        return controls;
+    }
+
+    private JSplitPane createContent() {
         output.setEditable(false);
         output.setLineWrap(true);
         output.setWrapStyleWord(true);
@@ -97,9 +109,10 @@ public class FairCatchGUI extends JFrame {
         split.setDividerLocation(550);
         split.setResizeWeight(0.6);
 
-        add(controls, BorderLayout.NORTH);
-        add(split, BorderLayout.CENTER);
+        return split;
+    }
 
+    private void connectActions() {
         loadButton.addActionListener(event -> loadLeague());
         projectionButton.addActionListener(event -> loadProjections());
         lineupButton.addActionListener(event -> showBestLineups());
@@ -107,8 +120,6 @@ public class FairCatchGUI extends JFrame {
 
         weekInput.addChangeListener(event -> clearProjections());
         scoringInput.addActionListener(event -> clearProjections());
-
-        setBusy(false);
     }
 
     private void loadLeague() {
@@ -136,6 +147,8 @@ public class FairCatchGUI extends JFrame {
         var usersRequest = sleeper.getUsers(leagueId);
         var playersRequest = sleeper.getPlayers();
 
+        // Preparing the league summary off Swing's event thread keeps the
+        // window responsive after the downloads finish.
         CompletableFuture.allOf(
                 leagueRequest,
                 rostersRequest,
@@ -306,15 +319,7 @@ public class FairCatchGUI extends JFrame {
                     + "\n"
                     + formatLineup("Team B", second, league.players());
 
-        }).whenComplete((summary, error) -> {
-            SwingUtilities.invokeLater(() -> {
-                showOutput(
-                        error == null ? summary : errorMessage(error)
-                );
-
-                setBusy(false);
-            });
-        });
+        }).whenComplete(this::showCompletedReport);
     }
 
     private void analyzeSelectedTrade() {
@@ -337,6 +342,8 @@ public class FairCatchGUI extends JFrame {
             return;
         }
 
+        // Capture the league and projections before starting background work
+        // so the report uses one consistent snapshot.
         LoadedLeague league = loadedLeague;
         Map<String, Projection> loadedProjections = projections;
 
@@ -366,15 +373,7 @@ public class FairCatchGUI extends JFrame {
                     scoringName
             );
 
-        }).whenComplete((report, error) -> {
-            SwingUtilities.invokeLater(() -> {
-                showOutput(
-                        error == null ? report : errorMessage(error)
-                );
-
-                setBusy(false);
-            });
-        });
+        }).whenComplete(this::showCompletedReport);
     }
 
     private static String formatLineup(
@@ -382,36 +381,14 @@ public class FairCatchGUI extends JFrame {
             LineupOptimizer.Result lineup,
             JsonNode players
     ) {
-        StringBuilder result = new StringBuilder(teamName + "\n");
-
-        for (LineupOptimizer.Starter starter : lineup.starters()) {
-            result.append(starter.slot())
-                    .append(": ")
-                    .append(LeagueParser.describePlayer(
-                            players,
-                            starter.playerId()
-                    ))
-                    .append(" | ")
-                    .append(String.format(
-                            Locale.ROOT,
-                            "%.2f",
-                            starter.points()
-                    ))
-                    .append("\n");
-        }
-
-        result.append("TOTAL: ")
-                .append(String.format(
-                        Locale.ROOT,
-                        "%.2f",
-                        lineup.totalPoints()
-                ))
-                .append("\n");
-
-        return result.toString();
+        return teamName + "\n"
+                + TradeReport.lineupText(lineup, players)
+                + String.format(Locale.ROOT, "TOTAL: %.2f\n", lineup.totalPoints());
     }
 
     private void clearProjections() {
+        // Totals from a different week or scoring preset must not remain
+        // available for analysis after the selection changes.
         projections = Map.of();
 
         tradePanel.setProjections(
@@ -452,6 +429,15 @@ public class FairCatchGUI extends JFrame {
     private void showOutput(String text) {
         output.setText(text);
         output.setCaretPosition(0);
+    }
+
+    private void showCompletedReport(String report, Throwable error) {
+        // CompletableFuture callbacks can run on worker threads; Swing
+        // components must only be updated on the event thread.
+        SwingUtilities.invokeLater(() -> {
+            showOutput(error == null ? report : errorMessage(error));
+            setBusy(false);
+        });
     }
 
     private String errorMessage(Throwable error) {

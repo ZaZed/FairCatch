@@ -1,3 +1,5 @@
+// Reads predicted NFL player scores from Sleeper's response and prepares them for comparison.
+
 package faircatch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -52,7 +54,8 @@ public class ProjectionReader {
             String playerId = row.path("player_id").asText("");
             JsonNode points = row.path("stats").path(pointsField);
 
-            // Missing projections are not treated as zero.
+            // Zero is a valid forecast. A missing value means the player cannot
+            // be evaluated, so leave it absent for the lineup reader to report.
             if (playerId.isBlank() || !points.isNumber()) {
                 continue;
             }
@@ -148,15 +151,15 @@ public class ProjectionReader {
 
     private static JsonNode readJson(String json) {
         try {
-            JsonNode data = mapper.readTree(json);
+            JsonNode response = mapper.readTree(json);
 
-            if (data == null) {
+            if (response == null) {
                 throw new IllegalStateException(
                         "Sleeper returned an empty response."
                 );
             }
 
-            return data;
+            return response;
 
         } catch (JsonProcessingException error) {
             throw new IllegalStateException(

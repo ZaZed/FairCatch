@@ -1,3 +1,5 @@
+// Starts Fair Catch and opens its desktop window.
+
 package faircatch;
 
 import javax.swing.SwingUtilities;

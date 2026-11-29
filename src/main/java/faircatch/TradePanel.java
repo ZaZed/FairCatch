@@ -1,3 +1,5 @@
+// Lets the user choose two teams and the NFL players they would exchange.
+
 package faircatch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -7,13 +9,19 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import javax.swing.*;
+import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
 
 public class TradePanel extends JPanel {
     private static final ObjectMapper mapper = new ObjectMapper();
@@ -32,6 +40,9 @@ public class TradePanel extends JPanel {
     private String projectionContext = "No projections loaded";
 
     private boolean busy;
+
+    // Replacing combo-box models fires selection events. Ignore those events
+    // until both team lists have been installed so partial state is not shown.
     private boolean updating;
 
     public TradePanel() {
@@ -183,6 +194,16 @@ public class TradePanel extends JPanel {
         );
     }
 
+    public Integer getFirstRosterId() {
+        TeamChoice team = (TeamChoice) firstTeam.getSelectedItem();
+        return team == null ? null : team.rosterId();
+    }
+
+    public Integer getSecondRosterId() {
+        TeamChoice team = (TeamChoice) secondTeam.getSelectedItem();
+        return team == null ? null : team.rosterId();
+    }
+
     private void teamChanged(
             JComboBox<TeamChoice> teamBox,
             JComboBox<PlayerChoice> playerBox
@@ -285,15 +306,7 @@ public class TradePanel extends JPanel {
             throw new IllegalArgumentException("Invalid team information.");
         }
 
-        Map<String, JsonNode> managers = new HashMap<>();
-
-        for (JsonNode user : users) {
-            String userId = user.path("user_id").asText("");
-
-            if (!userId.isBlank()) {
-                managers.put(userId, user);
-            }
-        }
+        Map<String, JsonNode> managers = LeagueParser.managersById(users);
 
         List<TeamChoice> teams = new ArrayList<>();
         Set<Integer> seenIds = new HashSet<>();
@@ -311,21 +324,8 @@ public class TradePanel extends JPanel {
                     roster.path("owner_id").asText("")
             );
 
-            String managerName = "No manager listed";
-            String teamName = "Team " + rosterId;
-
-            if (manager != null) {
-                managerName = manager.path("display_name")
-                        .asText("Unknown manager");
-
-                String customName = manager.path("metadata")
-                        .path("team_name")
-                        .asText("");
-
-                teamName = customName.isBlank()
-                        ? managerName + "'s team"
-                        : customName;
-            }
+            String managerName = LeagueParser.managerName(manager);
+            String teamName = LeagueParser.teamName(manager, "Team " + rosterId);
 
             List<String> playerIds = new ArrayList<>();
 
@@ -359,15 +359,5 @@ public class TradePanel extends JPanel {
         public String toString() {
             return label;
         }
-    }
-
-    public Integer getFirstRosterId() {
-        TeamChoice team = (TeamChoice) firstTeam.getSelectedItem();
-        return team == null ? null : team.rosterId();
-    }
-
-    public Integer getSecondRosterId() {
-        TeamChoice team = (TeamChoice) secondTeam.getSelectedItem();
-        return team == null ? null : team.rosterId();
     }
 }

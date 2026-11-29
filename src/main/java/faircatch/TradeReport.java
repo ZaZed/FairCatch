@@ -1,3 +1,5 @@
+// Explains how a player exchange changes each team's predicted score and selected players.
+
 package faircatch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -81,6 +83,8 @@ public class TradeReport {
         Map<String, LineupOptimizer.Starter> after =
                 byPlayerId(impact.after());
 
+        // Track membership by player ID: moving from RB to FLEX does not mean
+        // a player entered or left the starting lineup.
         List<LineupOptimizer.Starter> entered =
                 impact.after().starters().stream()
                         .filter(player ->
@@ -161,41 +165,34 @@ public class TradeReport {
 
         for (LineupOptimizer.Starter starter : changes) {
             report.append("  ")
-                    .append(starter.slot())
-                    .append(": ")
-                    .append(LeagueParser.describePlayer(
-                            players, starter.playerId()
-                    ))
-                    .append(" | ")
-                    .append(String.format(
-                            Locale.ROOT, "%.2f", starter.points()
-                    ))
+                    .append(starterText(starter, players))
                     .append("\n");
         }
 
         report.append("\n");
     }
 
-    private static String lineupText(
+    static String lineupText(
             LineupOptimizer.Result lineup,
             JsonNode players
     ) {
         StringBuilder text = new StringBuilder();
 
         for (LineupOptimizer.Starter starter : lineup.starters()) {
-            text.append(starter.slot())
-                    .append(": ")
-                    .append(LeagueParser.describePlayer(
-                            players, starter.playerId()
-                    ))
-                    .append(" | ")
-                    .append(String.format(
-                            Locale.ROOT, "%.2f", starter.points()
-                    ))
+            text.append(starterText(starter, players))
                     .append("\n");
         }
 
         return text.toString();
+    }
+
+    private static String starterText(
+            LineupOptimizer.Starter starter,
+            JsonNode players
+    ) {
+        return starter.slot() + ": "
+                + LeagueParser.describePlayer(players, starter.playerId())
+                + String.format(Locale.ROOT, " | %.2f", starter.points());
     }
 
     private static Map<String, LineupOptimizer.Starter> byPlayerId(
@@ -225,15 +222,7 @@ public class TradeReport {
                 );
             }
 
-            Map<String, JsonNode> managers = new HashMap<>();
-
-            for (JsonNode user : users) {
-                String id = user.path("user_id").asText("");
-
-                if (!id.isBlank()) {
-                    managers.put(id, user);
-                }
-            }
+            Map<String, JsonNode> managers = LeagueParser.managersById(users);
 
             Map<Integer, String> names = new HashMap<>();
 

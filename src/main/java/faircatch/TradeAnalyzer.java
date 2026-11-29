@@ -1,3 +1,5 @@
+// Calculates how exchanging NFL players changes the predicted scores of two users' teams.
+
 package faircatch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,6 +23,7 @@ public class TradeAnalyzer {
         public double change() {
             double difference = after.totalPoints() - before.totalPoints();
 
+            // Hide floating-point noise that could display a zero change as -0.00.
             return Math.abs(difference) < 1e-9 ? 0 : difference;
         }
     }
@@ -106,7 +109,8 @@ public class TradeAnalyzer {
                 );
             }
 
-            // All changes happen in this copy.
+            // Each proposal starts from the loaded roster snapshot. Simulating
+            // one trade must not affect the next proposal or its baseline.
             ArrayNode changed = ((ArrayNode) original).deepCopy();
 
             ObjectNode first = findRoster(
@@ -117,31 +121,7 @@ public class TradeAnalyzer {
                     changed, trade.secondRosterId()
             );
 
-            Set<String> firstPlayers = ownedPlayers(first);
-            Set<String> secondPlayers = ownedPlayers(second);
-
-            if (!firstPlayers.contains(trade.firstPlayerId())
-                    || !secondPlayers.contains(trade.secondPlayerId())) {
-                throw new IllegalArgumentException(
-                        "A selected player does not belong to that team."
-                );
-            }
-
-            if (firstPlayers.contains(trade.secondPlayerId())
-                    || secondPlayers.contains(trade.firstPlayerId())) {
-                throw new IllegalArgumentException(
-                        "A receiving team already owns the incoming player."
-                );
-            }
-
-            if (isStashed(first, trade.firstPlayerId())
-                    || isStashed(second, trade.secondPlayerId())) {
-                throw new IllegalArgumentException(
-                        "This version supports trades between starters "
-                        + "and bench players. IR and taxi trades "
-                        + "need additional roster-placement rules."
-                );
-            }
+            validatePlayers(first, second, trade);
 
             exchange(
                     first,
@@ -160,6 +140,40 @@ public class TradeAnalyzer {
         } catch (JsonProcessingException error) {
             throw new IllegalArgumentException(
                     "Could not read roster information.", error
+            );
+        }
+    }
+
+    private static void validatePlayers(
+            ObjectNode firstRoster,
+            ObjectNode secondRoster,
+            TradeSelection trade
+    ) {
+        Set<String> firstPlayers = ownedPlayers(firstRoster);
+        Set<String> secondPlayers = ownedPlayers(secondRoster);
+
+        if (!firstPlayers.contains(trade.firstPlayerId())
+                || !secondPlayers.contains(trade.secondPlayerId())) {
+            throw new IllegalArgumentException(
+                    "A selected player does not belong to that team."
+            );
+        }
+
+        if (firstPlayers.contains(trade.secondPlayerId())
+                || secondPlayers.contains(trade.firstPlayerId())) {
+            throw new IllegalArgumentException(
+                    "A receiving team already owns the incoming player."
+            );
+        }
+
+        // IR and taxi transfers need destination eligibility and capacity rules.
+        // Reject them rather than inventing a legal placement in this simulation.
+        if (isStashed(firstRoster, trade.firstPlayerId())
+                || isStashed(secondRoster, trade.secondPlayerId())) {
+            throw new IllegalArgumentException(
+                    "This version supports trades between starters "
+                    + "and bench players. IR and taxi trades "
+                    + "need additional roster-placement rules."
             );
         }
     }
@@ -277,7 +291,8 @@ public class TradeAnalyzer {
 
         roster.set("players", replacement);
 
-        // The optimizer will build a fresh starting lineup.
+        // Saved starters refer to the pre-trade roster. Discard that assignment
+        // so only a lineup rebuilt from the simulated roster is considered.
         roster.remove("starters");
     }
 }

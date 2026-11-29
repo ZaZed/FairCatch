@@ -1,3 +1,5 @@
+// Chooses the allowed group of NFL players expected to earn a user's team the most points.
+
 package faircatch;
 
 import java.util.Arrays;
@@ -10,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 public class LineupOptimizer {
+    private static final int MAX_STARTING_SLOTS = 16;
     private static final Map<String, Set<String>> ELIGIBILITY = Map.of(
             "QB", Set.of("QB"),
             "RB", Set.of("RB"),
@@ -61,6 +64,8 @@ public class LineupOptimizer {
         }
     }
 
+    // Keep each path immutable: later improvements to a state must not rewrite
+    // the player choices already saved for another lineup.
     private record Choice(
             Choice previous,
             int slot,
@@ -89,7 +94,9 @@ public class LineupOptimizer {
             List<String> slots,
             List<Player> players
     ) {
-        if (slots.isEmpty() || slots.size() > 16) {
+        // The search has 2^slotCount states, so this bound keeps unusual league
+        // configurations from allocating an impractically large state table.
+        if (slots.isEmpty() || slots.size() > MAX_STARTING_SLOTS) {
             throw new IllegalArgumentException(
                     "This version supports 1 to 16 starting slots."
             );
@@ -107,6 +114,8 @@ public class LineupOptimizer {
             }
         }
 
+        // Keep the best total for every set of filled slots. Greedily choosing
+        // the top player for FLEX can consume a player needed at a strict slot.
         int slotCount = normalizedSlots.size();
         int stateCount = 1 << slotCount;
         int full = stateCount - 1;
@@ -114,6 +123,8 @@ public class LineupOptimizer {
         double[] best = new double[stateCount];
         Choice[] choices = new Choice[stateCount];
 
+        // Unreachable states must remain distinct from legal negative totals;
+        // a required starter can have a negative projection, especially DEF.
         Arrays.fill(best, Double.NEGATIVE_INFINITY);
         best[0] = 0;
 
@@ -135,8 +146,8 @@ public class LineupOptimizer {
                 );
             }
 
-            // Each bit represents one filled starting slot.
-            // Working backward prevents using this player twice.
+            // Each bit represents a filled slot. Descending masks ensure states
+            // created for this player are not reused to start that player twice.
             for (int state = full; state >= 0; state--) {
                 if (best[state] == Double.NEGATIVE_INFINITY) {
                     continue;

@@ -1,3 +1,5 @@
+// Turns downloaded league information into readable team and NFL player summaries.
+
 package faircatch;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -29,16 +31,7 @@ public class LeagueParser {
                 );
             }
 
-            // Match manager information to user IDs.
-            Map<String, JsonNode> managers = new HashMap<>();
-
-            for (JsonNode user : users) {
-                String userId = user.path("user_id").asText("");
-
-                if (!userId.isBlank()) {
-                    managers.put(userId, user);
-                }
-            }
+            Map<String, JsonNode> managers = managersById(users);
 
             StringBuilder result = new StringBuilder();
 
@@ -50,47 +43,8 @@ public class LeagueParser {
                     .append(rosters.size())
                     .append("\n\n");
 
-            // Display each team and its players.
             for (JsonNode roster : rosters) {
-                String ownerId = roster.path("owner_id").asText("");
-                JsonNode manager = managers.get(ownerId);
-
-                String managerName = "No manager listed";
-                String teamName = "Team "
-                        + roster.path("roster_id").asText("?");
-
-                if (manager != null) {
-                    managerName = manager.path("display_name")
-                            .asText("Unknown manager");
-
-                    String customName = manager.path("metadata")
-                            .path("team_name")
-                            .asText("");
-
-                    teamName = customName.isBlank()
-                            ? managerName + "'s team"
-                            : customName;
-                }
-
-                JsonNode rosterPlayers = roster.path("players");
-
-                result.append(teamName)
-                        .append("\nManager: ")
-                        .append(managerName)
-                        .append("\nPlayers: ")
-                        .append(rosterPlayers.size())
-                        .append("\n");
-
-                for (JsonNode playerId : rosterPlayers) {
-                    result.append("  - ")
-                            .append(describePlayer(
-                                    players,
-                                    playerId.asText()
-                            ))
-                            .append("\n");
-                }
-
-                result.append("\n");
+                appendRoster(result, roster, managers, players);
             }
 
             return result.toString();
@@ -101,6 +55,64 @@ public class LeagueParser {
                     error
             );
         }
+    }
+
+    static Map<String, JsonNode> managersById(JsonNode users) {
+        Map<String, JsonNode> managers = new HashMap<>();
+
+        for (JsonNode user : users) {
+            String userId = user.path("user_id").asText("");
+
+            if (!userId.isBlank()) {
+                managers.put(userId, user);
+            }
+        }
+
+        return managers;
+    }
+
+    static String managerName(JsonNode manager) {
+        return manager == null
+                ? "No manager listed"
+                : manager.path("display_name").asText("Unknown manager");
+    }
+
+    static String teamName(JsonNode manager, String defaultName) {
+        if (manager == null) {
+            return defaultName;
+        }
+
+        String customName = manager.path("metadata").path("team_name").asText("");
+
+        return customName.isBlank()
+                ? managerName(manager) + "'s team"
+                : customName;
+    }
+
+    private static void appendRoster(
+            StringBuilder summary,
+            JsonNode roster,
+            Map<String, JsonNode> managers,
+            JsonNode players
+    ) {
+        JsonNode manager = managers.get(roster.path("owner_id").asText(""));
+        String defaultName = "Team " + roster.path("roster_id").asText("?");
+        JsonNode rosterPlayers = roster.path("players");
+
+        summary.append(teamName(manager, defaultName))
+                .append("\nManager: ")
+                .append(managerName(manager))
+                .append("\nPlayers: ")
+                .append(rosterPlayers.size())
+                .append("\n");
+
+        for (JsonNode playerId : rosterPlayers) {
+            summary.append("  - ")
+                    .append(describePlayer(players, playerId.asText()))
+                    .append("\n");
+        }
+
+        summary.append("\n");
     }
 
     public static String describePlayer(

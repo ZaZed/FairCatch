@@ -2,6 +2,8 @@
 
 Fair Catch is a Java desktop app that analyzes fantasy football trades using Sleeper rosters and weekly player projections. You can optimize lineups, propose trade changes and see how those changes effect each team’s best projected starting lineup.
 
+To download and launch the app, start with [Setup and Running](#setup-and-running).
+
 ## Some Fantasy Football Notes
 
 If you have found yourself in this markdown file not knowing what Fantasy football is or what this project is about reading this section may be extremely helpful:
@@ -72,7 +74,7 @@ All trades are hypothetical. Fair Catch does not submit trades or change rosters
 
 Use a computer with a graphical desktop and an internet connection. Fair Catch opens a Java Swing window.
 
-- **Git:** Follow the [Git installation instructions](https://git-scm.com/install/) for your operating system.
+- **Git (for cloning):** Follow the [Git installation instructions](https://git-scm.com/install/) for your operating system. You can also use the ZIP download option in step 3 without Git.
 - **JDK 21 or newer:** Install a Java Development Kit, such as [Eclipse Temurin](https://adoptium.net/installation/). A JDK includes the compiler needed to build the project.
 - **Apache Maven:** Follow the [Maven installation instructions](https://maven.apache.org/install.html). Use the current stable binary distribution and add its `bin` folder to your `PATH` as described in the guide.
 
@@ -89,11 +91,11 @@ javac --version
 mvn --version
 ```
 
-All four commands should print version information. Java and `javac` must be version 21 or newer. The Java version shown by Maven must also be 21 or newer. If Maven uses an older Java version, update `JAVA_HOME` to point to the newer JDK, following the Maven installation guide.
+Each required command should print version information. You can skip `git --version` when using the ZIP download option. Java and `javac` must be version 21 or newer. The Java version shown by Maven must also be 21 or newer. If Maven uses an older Java version, update `JAVA_HOME` to point to the newer JDK, following the Maven installation guide.
 
-### 3. Clone the repository
+### 3. Download the project
 
-Open a terminal in the folder where you want to keep the project, then run:
+**Clone with Git:** Open a terminal in the folder where you want to keep the project, then run:
 
 ```bash
 git clone https://github.com/ZaZed/FairCatch.git
@@ -101,6 +103,8 @@ cd FairCatch
 ```
 
 The project folder contains the Maven build file, `pom.xml`.
+
+**Download a ZIP:** You can also [download the source ZIP](https://github.com/ZaZed/FairCatch/archive/refs/heads/main.zip). Extract it, then open a terminal inside the extracted `FairCatch-main` folder. Make sure this is the folder containing `pom.xml`, then continue with step 4. The ZIP contains source code; launch it with Maven using the command below.
 
 ### 4. Build and launch Fair Catch
 
@@ -127,6 +131,16 @@ Keep the terminal open while using the app. Close the Fair Catch window to exit.
 Results appear in the window, not in the terminal. Changing the week or scoring preset clears the projections, so load them again before analyzing another scenario.
 
 Missing projections, invalid player selections, and lineups that cannot be filled are reported in the app. The current version does not support custom league scoring, IDP positions, or trades involving IR or taxi players.
+
+### Common setup problems
+
+| Problem | What to check |
+| --- | --- |
+| A command is not found or recognized | Install the corresponding tool, add its executable folder to `PATH`, and open a new terminal. |
+| `release version 21 not supported` | Run `mvn --version` and check that Maven uses JDK 21 or newer. Update `JAVA_HOME` if necessary. |
+| Maven says a project or POM is missing | Run the command from the extracted or cloned project folder containing `pom.xml`. |
+| The window cannot open in an online terminal or server session | Run the app in a graphical desktop session so Java Swing can display its window. |
+| The app reports missing league data or projections | Check the numeric league ID and selected week. Live analysis requires available projections for the eligible players on both teams. |
 
 ### Example Run
 
@@ -188,7 +202,6 @@ Checked items are implemented. Unchecked items are future plans.
 - [x] Add team and player selection with a trade preview.
 - [x] Find the best legal starting lineups, including supported FLEX positions.
 - [x] Simulate one for one trades and report both teams' totals and lineup changes.
-- [x] Add input checks, simplify long methods, and document setup, usage, and the system diagram.
 
 ### Future Plans
 

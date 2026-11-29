@@ -77,27 +77,12 @@ public class TradeReport {
             TradeAnalyzer.TeamImpact impact,
             JsonNode players
     ) {
-        Map<String, LineupOptimizer.Starter> before =
-                byPlayerId(impact.before());
-
-        Map<String, LineupOptimizer.Starter> after =
-                byPlayerId(impact.after());
-
-        // Track membership by player ID: moving from RB to FLEX does not mean
-        // a player entered or left the starting lineup.
-        List<LineupOptimizer.Starter> entered =
-                impact.after().starters().stream()
-                        .filter(player ->
-                                !before.containsKey(player.playerId())
-                        )
-                        .toList();
-
-        List<LineupOptimizer.Starter> left =
-                impact.before().starters().stream()
-                        .filter(player ->
-                                !after.containsKey(player.playerId())
-                        )
-                        .toList();
+        List<LineupOptimizer.Starter> entered = playersOnlyIn(
+                impact.after(), impact.before()
+        );
+        List<LineupOptimizer.Starter> left = playersOnlyIn(
+                impact.before(), impact.after()
+        );
 
         StringBuilder section = new StringBuilder();
 
@@ -111,35 +96,7 @@ public class TradeReport {
                         impact.change()
                 ));
 
-        if (entered.isEmpty() && left.isEmpty()) {
-            section.append(
-                    "The same players remain in the best starting lineup.\n"
-            );
-        } else {
-            appendChanges(
-                    section, "Entered the starting lineup", entered, players
-            );
-
-            appendChanges(
-                    section, "Left the starting lineup", left, players
-            );
-
-            double addedPoints = entered.stream()
-                    .mapToDouble(LineupOptimizer.Starter::points)
-                    .sum();
-
-            double removedPoints = left.stream()
-                    .mapToDouble(LineupOptimizer.Starter::points)
-                    .sum();
-
-            section.append(String.format(
-                    Locale.ROOT,
-                    "Entering starter points: %.2f%n"
-                    + "Leaving starter points: %.2f%n",
-                    addedPoints,
-                    removedPoints
-            ));
-        }
+        appendLineupChanges(section, entered, left, players);
 
         section.append("\nBEFORE TRADE\n")
                 .append(lineupText(impact.before(), players))
@@ -148,6 +105,51 @@ public class TradeReport {
                 .append("\n");
 
         return section.toString();
+    }
+
+    private static List<LineupOptimizer.Starter> playersOnlyIn(
+            LineupOptimizer.Result lineup,
+            LineupOptimizer.Result otherLineup
+    ) {
+        Map<String, LineupOptimizer.Starter> otherPlayers = byPlayerId(otherLineup);
+
+        // Compare player IDs so moving between RB and FLEX does not count
+        // as a player entering or leaving the starting lineup.
+        return lineup.starters().stream()
+                .filter(player -> !otherPlayers.containsKey(player.playerId()))
+                .toList();
+    }
+
+    private static void appendLineupChanges(
+            StringBuilder section,
+            List<LineupOptimizer.Starter> entered,
+            List<LineupOptimizer.Starter> left,
+            JsonNode players
+    ) {
+        if (entered.isEmpty() && left.isEmpty()) {
+            section.append(
+                    "The same players remain in the best starting lineup.\n"
+            );
+            return;
+        }
+
+        appendChanges(section, "Entered the starting lineup", entered, players);
+        appendChanges(section, "Left the starting lineup", left, players);
+
+        double addedPoints = entered.stream()
+                .mapToDouble(LineupOptimizer.Starter::points)
+                .sum();
+        double removedPoints = left.stream()
+                .mapToDouble(LineupOptimizer.Starter::points)
+                .sum();
+
+        section.append(String.format(
+                Locale.ROOT,
+                "Entering starter points: %.2f%n"
+                + "Leaving starter points: %.2f%n",
+                addedPoints,
+                removedPoints
+        ));
     }
 
     private static void appendChanges(

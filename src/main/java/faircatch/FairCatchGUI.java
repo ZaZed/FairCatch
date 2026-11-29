@@ -154,44 +154,47 @@ public class FairCatchGUI extends JFrame {
                 rostersRequest,
                 usersRequest,
                 playersRequest
-        ).thenApplyAsync(ignored -> {
-            String leagueJson = leagueRequest.join();
-            String rostersJson = rostersRequest.join();
-            String usersJson = usersRequest.join();
-            JsonNode players = playersRequest.join();
+        ).thenApplyAsync(ignored -> prepareLeague(
+                leagueRequest.join(),
+                rostersRequest.join(),
+                usersRequest.join(),
+                playersRequest.join()
+        )).whenComplete(this::finishLoadingLeague);
+    }
 
-            return new LoadedLeague(
-                    ProjectionReader.seasonOf(leagueJson),
-                    leagueJson,
-                    rostersJson,
-                    usersJson,
-                    players,
-                    LeagueParser.summarize(
-                            leagueJson,
-                            rostersJson,
-                            usersJson,
-                            players
-                    )
-            );
+    private static LoadedLeague prepareLeague(
+            String leagueJson,
+            String rostersJson,
+            String usersJson,
+            JsonNode players
+    ) {
+        return new LoadedLeague(
+                ProjectionReader.seasonOf(leagueJson),
+                leagueJson,
+                rostersJson,
+                usersJson,
+                players,
+                LeagueParser.summarize(leagueJson, rostersJson, usersJson, players)
+        );
+    }
 
-        }).whenComplete((league, error) -> {
-            SwingUtilities.invokeLater(() -> {
-                if (error != null) {
-                    showOutput(errorMessage(error));
-                } else {
-                    loadedLeague = league;
+    private void finishLoadingLeague(LoadedLeague league, Throwable error) {
+        // The downloads finish on a worker thread. Install the resulting team
+        // choices on Swing's event thread, just like other screen updates.
+        SwingUtilities.invokeLater(() -> {
+            if (error != null) {
+                showOutput(errorMessage(error));
+            } else {
+                loadedLeague = league;
+                tradePanel.setLeague(
+                        league.rostersJson(),
+                        league.usersJson(),
+                        league.players()
+                );
+                showOutput(league.summary());
+            }
 
-                    tradePanel.setLeague(
-                            league.rostersJson(),
-                            league.usersJson(),
-                            league.players()
-                    );
-
-                    showOutput(league.summary());
-                }
-
-                setBusy(false);
-            });
+            setBusy(false);
         });
     }
 
@@ -247,6 +250,8 @@ public class FairCatchGUI extends JFrame {
                 if (error != null) {
                     showOutput(errorMessage(error));
                 } else {
+                    // The summary depends on this request, so join is already
+                    // complete here and cannot hold up the window.
                     projections = projectionRequest.join();
 
                     tradePanel.setProjections(

@@ -94,6 +94,45 @@ public class LineupOptimizer {
             List<String> slots,
             List<Player> players
     ) {
+        List<String> normalizedSlots = normalizeSlots(slots);
+
+        // Keep the best total for every set of filled slots. Greedily choosing
+        // the top player for FLEX can consume a player needed at a strict slot.
+        int stateCount = 1 << normalizedSlots.size();
+        double[] bestTotals = new double[stateCount];
+        Choice[] choices = new Choice[stateCount];
+
+        // Unreachable states must remain distinct from legal negative totals;
+        // a required starter can have a negative projection, especially DEF.
+        Arrays.fill(bestTotals, Double.NEGATIVE_INFINITY);
+        bestTotals[0] = 0;
+
+        Set<String> seenPlayers = new HashSet<>();
+
+        for (Player player : players) {
+            if (!seenPlayers.add(player.id())) {
+                throw new IllegalArgumentException(
+                        "Duplicate player: " + player.id()
+                );
+            }
+
+            updateBestLineups(player, normalizedSlots, bestTotals, choices);
+        }
+
+        int fullLineup = stateCount - 1;
+
+        if (bestTotals[fullLineup] == Double.NEGATIVE_INFINITY) {
+            throw new IllegalStateException(
+                    "This roster cannot fill every starting position."
+            );
+        }
+
+        return rebuildLineup(
+                normalizedSlots, choices[fullLineup], bestTotals[fullLineup]
+        );
+    }
+
+    private static List<String> normalizeSlots(List<String> slots) {
         // The search has 2^slotCount states, so this bound keeps unusual league
         // configurations from allocating an impractically large state table.
         if (slots.isEmpty() || slots.size() > MAX_STARTING_SLOTS) {
@@ -114,87 +153,72 @@ public class LineupOptimizer {
             }
         }
 
-        // Keep the best total for every set of filled slots. Greedily choosing
-        // the top player for FLEX can consume a player needed at a strict slot.
-        int slotCount = normalizedSlots.size();
-        int stateCount = 1 << slotCount;
-        int full = stateCount - 1;
+        return normalizedSlots;
+    }
 
-        double[] best = new double[stateCount];
-        Choice[] choices = new Choice[stateCount];
+    private static boolean[] eligibleSlots(List<String> slots, Player player) {
+        boolean[] eligible = new boolean[slots.size()];
 
-        // Unreachable states must remain distinct from legal negative totals;
-        // a required starter can have a negative projection, especially DEF.
-        Arrays.fill(best, Double.NEGATIVE_INFINITY);
-        best[0] = 0;
+        for (int slot = 0; slot < slots.size(); slot++) {
+            eligible[slot] = canFill(slots.get(slot), player.positions());
+        }
 
-        Set<String> seenPlayers = new HashSet<>();
+        return eligible;
+    }
 
-        for (Player player : players) {
-            if (!seenPlayers.add(player.id())) {
-                throw new IllegalArgumentException(
-                        "Duplicate player: " + player.id()
-                );
+    private static void updateBestLineups(
+            Player player,
+            List<String> slots,
+            double[] bestTotals,
+            Choice[] choices
+    ) {
+        boolean[] eligible = eligibleSlots(slots, player);
+
+        // Each bit represents a filled slot. Descending masks ensure states
+        // created for this player are not reused to start that player twice.
+        for (int filledSlots = bestTotals.length - 1; filledSlots >= 0; filledSlots--) {
+            if (bestTotals[filledSlots] == Double.NEGATIVE_INFINITY) {
+                continue;
             }
 
-            boolean[] eligible = new boolean[slotCount];
+            for (int slot = 0; slot < slots.size(); slot++) {
+                int slotBit = 1 << slot;
 
-            for (int slot = 0; slot < slotCount; slot++) {
-                eligible[slot] = canFill(
-                        normalizedSlots.get(slot),
-                        player.positions()
-                );
-            }
-
-            // Each bit represents a filled slot. Descending masks ensure states
-            // created for this player are not reused to start that player twice.
-            for (int state = full; state >= 0; state--) {
-                if (best[state] == Double.NEGATIVE_INFINITY) {
+                if (!eligible[slot] || (filledSlots & slotBit) != 0) {
                     continue;
                 }
 
-                for (int slot = 0; slot < slotCount; slot++) {
-                    int bit = 1 << slot;
+                int nextState = filledSlots | slotBit;
+                double projectedTotal = bestTotals[filledSlots] + player.points();
 
-                    if (!eligible[slot] || (state & bit) != 0) {
-                        continue;
-                    }
+                if (!Double.isFinite(projectedTotal)) {
+                    throw new IllegalArgumentException(
+                            "Projected lineup total is too large."
+                    );
+                }
 
-                    int next = state | bit;
-                    double score = best[state] + player.points();
-
-                    if (!Double.isFinite(score)) {
-                        throw new IllegalArgumentException(
-                                "Projected lineup total is too large."
-                        );
-                    }
-
-                    if (score > best[next]) {
-                        best[next] = score;
-
-                        choices[next] = new Choice(
-                                choices[state],
-                                slot,
-                                player
-                        );
-                    }
+                if (projectedTotal > bestTotals[nextState]) {
+                    bestTotals[nextState] = projectedTotal;
+                    choices[nextState] = new Choice(choices[filledSlots], slot, player);
                 }
             }
         }
+    }
 
-        if (best[full] == Double.NEGATIVE_INFINITY) {
-            throw new IllegalStateException(
-                    "This roster cannot fill every starting position."
-            );
-        }
+    private static Result rebuildLineup(
+            List<String> slots,
+            Choice finalChoice,
+            double totalPoints
+    ) {
+        Starter[] starters = new Starter[slots.size()];
 
-        Starter[] starters = new Starter[slotCount];
-
-        for (Choice choice = choices[full];
+        // Saved choices run backward. Slot indexes restore the league's
+        // original position order when the result is displayed.
+        for (Choice choice = finalChoice;
                 choice != null;
                 choice = choice.previous()) {
             starters[choice.slot()] = new Starter(
-                    normalizedSlots.get(choice.slot()),
+                    slots.get(choice.slot()),
                     choice.player().id(),
                     choice.player().points()
             );
@@ -202,7 +226,7 @@ public class LineupOptimizer {
 
         return new Result(
                 Arrays.asList(starters),
-                best[full]
+                totalPoints
         );
     }
 }

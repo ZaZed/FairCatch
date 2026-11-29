@@ -70,3 +70,17 @@ The core MVP is implemented. Fair Catch loads Sleeper league data and weekly pro
 The app currently runs through Maven and supports a single regular season week using Standard, Half PPR, or PPR scoring presets. 
 
 More features from  the future plans list in this markdown may or may not be implemented at a later date.
+
+## Some Fantasy Football Notes
+
+Fantasy football is a game where people build virtual teams using real NFL players. Their teams earn points from what those players do in actual games, such as gaining yards or scoring touchdowns. A league is a group of people competing under the same rules.
+
+**Rosters and lineups:** Your roster includes everyone on your team. Your starting lineup contains the players whose points count that week. Bench players remain on your roster, but their points only count if you put them in the starting lineup.
+
+**Positions:** QB means quarterback, RB means running back, WR means wide receiver, TE means tight end, K means kicker, and DEF represents an NFL team's defense. A FLEX position can use an RB, WR, or TE. A SUPER_FLEX position can also use a QB.
+
+**Scoring:** Standard scoring gives no extra points just for catching a pass. Half PPR adds 0.5 points per catch, and PPR adds 1 point per catch. Leagues can customize other scoring rules, but Fair Catch currently uses the selected scoring preset without custom league adjustments.
+
+**Projections and bye weeks:** A projection is an estimate of how many points a player will score in a particular week. Actual results can differ. A bye week is a week when a player's NFL team has no game.
+
+**Trades:** A trade exchanges players between two fantasy teams. The players stay on their real NFL teams. Fair Catch checks each team's best starting lineup after an exchange, including possible bench replacements, to show how the trade affects the points that would count.

@@ -120,6 +120,12 @@ Keep the terminal open while using the app. Close the Fair Catch window to exit.
 
 ### 5. Load a league and analyze a trade
 
+You can use my Sleeper league as an example. Copy this number into **League ID**:
+
+```text
+1401369120770953216
+```
+
 1. Find your league ID in its Sleeper web address. Enter only the numeric ID in **League ID** and click **Load League**.
 2. Choose a regular-season week from **1 to 18**. The season comes from the loaded league.
 3. Choose **Standard**, **Half PPR**, or **PPR** scoring.
@@ -241,4 +247,8 @@ The core MVP is implemented. Fair Catch loads Sleeper league data and weekly pro
 The app currently runs through Maven and supports a single regular season week using Standard, Half PPR, or PPR scoring presets. 
 
 More features from  the future plans list in this markdown may or may not be implemented at a later date.
+
+## Video Walkthrough
+
+[Watch the video walkthrough](https://drive.google.com/file/d/1bQSivCUb2jm4Fcn9SOcKYlKpG5ZCDgBf/view?usp=sharing)
 

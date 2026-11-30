@@ -18,7 +18,22 @@ public class LineupReader {
     private static final Set<String> NON_STARTING_SLOTS =
             Set.of("BN", "IR", "TAXI");
 
-    public static LineupOptimizer.Result forRoster(
+    public record RosterLineup(
+            LineupOptimizer.Result lineup,
+            List<String> missingProjectionIds
+    ) {
+        public RosterLineup {
+            missingProjectionIds = List.copyOf(missingProjectionIds);
+        }
+    }
+
+    private record RosterCandidates(
+            List<LineupOptimizer.Player> availablePlayers,
+            List<String> missingProjectionIds
+    ) {
+    }
+
+    public static RosterLineup forRoster(
             String leagueJson,
             String rostersJson,
             int rosterId,
@@ -40,11 +55,22 @@ public class LineupReader {
 
             List<String> slots = readStartingSlots(league);
             JsonNode roster = findRoster(rosters, rosterId);
-            List<LineupOptimizer.Player> candidates = readCandidates(
+            RosterCandidates candidates = readCandidates(
                     roster, slots, players, projections, week
             );
 
-            return LineupOptimizer.optimize(slots, candidates);
+            LineupOptimizer.Result lineup;
+
+            try {
+                lineup = LineupOptimizer.optimize(slots, candidates.availablePlayers());
+            } catch (IllegalStateException error) {
+                throw new IllegalStateException(
+                        incompleteLineupMessage(slots, candidates.missingProjectionIds(), players),
+                        error
+                );
+            }
+
+            return new RosterLineup(lineup, candidates.missingProjectionIds());
 
         } catch (JsonProcessingException error) {
             throw new IllegalStateException(
@@ -111,7 +137,7 @@ public class LineupReader {
         return excluded;
     }
 
-    private static List<LineupOptimizer.Player> readCandidates(
+    private static RosterCandidates readCandidates(
             JsonNode roster,
             List<String> slots,
             JsonNode players,
@@ -150,9 +176,9 @@ public class LineupReader {
             Projection projection = projections.get(playerId);
 
             if (projection == null) {
-                missingProjections.add(
-                        LeagueParser.describePlayer(players, playerId)
-                );
+                // A missing forecast must not block usable bench replacements
+                // or become an invented zero. Keep its ID for the report.
+                missingProjections.add(playerId);
                 continue;
             }
 
@@ -167,17 +193,32 @@ public class LineupReader {
             ));
         }
 
-        // An unprojected bench player could be the best starter. Excluding that
-        // player or assigning zero would make the claimed best total unreliable.
-        if (!missingProjections.isEmpty()) {
-            throw new IllegalStateException(
-                    "Cannot calculate a complete best lineup. "
-                    + "Missing projections for:\n"
-                    + String.join("\n", missingProjections)
-            );
+        return new RosterCandidates(
+                List.copyOf(candidates), List.copyOf(missingProjections)
+        );
+    }
+
+    private static String incompleteLineupMessage(
+            List<String> slots,
+            List<String> missingProjectionIds,
+            JsonNode players
+    ) {
+        StringBuilder message = new StringBuilder(
+                "Cannot fill every starting position using the available projections.\n"
+        );
+        message.append("Required positions: ")
+                .append(String.join(", ", slots));
+
+        if (!missingProjectionIds.isEmpty()) {
+            message.append("\nPlayers without projections:\n");
+
+            for (String playerId : missingProjectionIds) {
+                message.append(LeagueParser.describePlayer(players, playerId))
+                        .append("\n");
+            }
         }
 
-        return candidates;
+        return message.toString().stripTrailing();
     }
 
     private static Set<String> readPositions(JsonNode player, String playerId) {

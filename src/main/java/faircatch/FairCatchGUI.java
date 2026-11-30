@@ -298,7 +298,7 @@ public class FairCatchGUI extends JFrame {
         setBusy(true);
 
         CompletableFuture.supplyAsync(() -> {
-            LineupOptimizer.Result first = LineupReader.forRoster(
+            LineupReader.RosterLineup first = LineupReader.forRoster(
                     league.leagueJson(),
                     league.rostersJson(),
                     firstId,
@@ -307,7 +307,7 @@ public class FairCatchGUI extends JFrame {
                     week
             );
 
-            LineupOptimizer.Result second = LineupReader.forRoster(
+            LineupReader.RosterLineup second = LineupReader.forRoster(
                     league.leagueJson(),
                     league.rostersJson(),
                     secondId,
@@ -316,7 +316,7 @@ public class FairCatchGUI extends JFrame {
                     week
             );
 
-            return "BEST PROJECTED LINEUPS\n"
+            return "BEST AVAILABLE PROJECTED LINEUPS\n"
                     + "Week " + week + " | "
                     + scoringName + " preset\n"
                     + "Custom league scoring adjustments "
@@ -384,10 +384,13 @@ public class FairCatchGUI extends JFrame {
 
     private static String formatLineup(
             String teamName,
-            LineupOptimizer.Result lineup,
+            LineupReader.RosterLineup rosterLineup,
             JsonNode players
     ) {
+        LineupOptimizer.Result lineup = rosterLineup.lineup();
+
         return teamName + "\n"
+                + TradeReport.projectionWarning(rosterLineup.missingProjectionIds(), players)
                 + TradeReport.lineupText(lineup, players)
                 + String.format(Locale.ROOT, "TOTAL: %.2f\n", lineup.totalPoints());
     }

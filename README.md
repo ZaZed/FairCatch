@@ -58,7 +58,7 @@ Notable features include:
 
 - Preview the proposed trade.
 
-- Find each team’s best projected starting lineup, including supported FLEX positions.
+- Find each team’s best starting lineup among players with available projections, including supported FLEX positions.
 
 - Simulate the trade using copies of the loaded rosters.
 
@@ -130,7 +130,9 @@ Keep the terminal open while using the app. Close the Fair Catch window to exit.
 
 Results appear in the window, not in the terminal. Changing the week or scoring preset clears the projections, so load them again before analyzing another scenario.
 
-Missing projections, invalid player selections, and lineups that cannot be filled are reported in the app. The current version does not support custom league scoring, IDP positions, or trades involving IR or taxi players.
+Players without projections are left out and listed in a notice beside the results. Best Lineups and Analyze Trade can still calculate when the remaining projected players can fill every starting position. Both players being traded must have projections; otherwise that trade cannot be evaluated. A genuine projection of zero points remains valid.
+
+Invalid player selections and lineups that cannot be filled are reported in the app. The current version does not support custom league scoring, IDP positions, or trades involving IR or taxi players.
 
 ### Common setup problems
 
@@ -140,7 +142,7 @@ Missing projections, invalid player selections, and lineups that cannot be fille
 | `release version 21 not supported` | Run `mvn --version` and check that Maven uses JDK 21 or newer. Update `JAVA_HOME` if necessary. |
 | Maven says a project or POM is missing | Run the command from the extracted or cloned project folder containing `pom.xml`. |
 | The window cannot open in an online terminal or server session | Run the app in a graphical desktop session so Java Swing can display its window. |
-| The app reports missing league data or projections | Check the numeric league ID and selected week. Live analysis requires available projections for the eligible players on both teams. |
+| The app reports missing league data or projections | Check the numeric league ID and selected week. Missing roster forecasts are listed and skipped. Analysis needs enough projected players to fill the starting positions, plus forecasts for both traded players. |
 
 ### Example Run
 

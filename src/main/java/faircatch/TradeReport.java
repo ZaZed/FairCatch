@@ -89,6 +89,7 @@ public class TradeReport {
 
         section.append(name)
                 .append("\n")
+                .append(projectionWarning(impact.missingProjectionIds(), players))
                 .append(String.format(
                         Locale.ROOT,
                         "Before: %.2f%nAfter: %.2f%nChange: %+.2f%n%n",
@@ -106,6 +107,28 @@ public class TradeReport {
                 .append("\n");
 
         return section.toString();
+    }
+
+    static String projectionWarning(List<String> missingPlayerIds, JsonNode players) {
+        if (missingPlayerIds.isEmpty()) {
+            return "";
+        }
+
+        // Keep this beside the totals so limited projection coverage is visible
+        // before someone interprets the point difference as a full comparison.
+        StringBuilder warning = new StringBuilder(
+                "PROJECTION NOTICE\n"
+                + "Lineups use only players with available projections.\n"
+                + "Excluded players:\n"
+        );
+
+        for (String playerId : missingPlayerIds) {
+            warning.append("  ")
+                    .append(LeagueParser.describePlayer(players, playerId))
+                    .append("\n");
+        }
+
+        return warning.append("\n").toString();
     }
 
     private static List<LineupOptimizer.Starter> playersOnlyIn(

@@ -2,7 +2,9 @@
 
 package faircatch;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -19,8 +21,13 @@ public class TradeAnalyzer {
     public record TeamImpact(
             int rosterId,
             LineupOptimizer.Result before,
-            LineupOptimizer.Result after
+            LineupOptimizer.Result after,
+            List<String> missingProjectionIds
     ) {
+        public TeamImpact {
+            missingProjectionIds = List.copyOf(missingProjectionIds);
+        }
+
         public double change() {
             double difference = after.totalPoints() - before.totalPoints();
 
@@ -44,8 +51,9 @@ public class TradeAnalyzer {
             int week
     ) {
         String changedRosters = simulate(rostersJson, trade);
+        validateTradedProjections(trade, projections, players);
 
-        LineupOptimizer.Result firstBefore = LineupReader.forRoster(
+        LineupReader.RosterLineup firstBefore = LineupReader.forRoster(
                 leagueJson,
                 rostersJson,
                 trade.firstRosterId(),
@@ -54,7 +62,7 @@ public class TradeAnalyzer {
                 week
         );
 
-        LineupOptimizer.Result secondBefore = LineupReader.forRoster(
+        LineupReader.RosterLineup secondBefore = LineupReader.forRoster(
                 leagueJson,
                 rostersJson,
                 trade.secondRosterId(),
@@ -63,7 +71,7 @@ public class TradeAnalyzer {
                 week
         );
 
-        LineupOptimizer.Result firstAfter = LineupReader.forRoster(
+        LineupReader.RosterLineup firstAfter = LineupReader.forRoster(
                 leagueJson,
                 changedRosters,
                 trade.firstRosterId(),
@@ -72,7 +80,7 @@ public class TradeAnalyzer {
                 week
         );
 
-        LineupOptimizer.Result secondAfter = LineupReader.forRoster(
+        LineupReader.RosterLineup secondAfter = LineupReader.forRoster(
                 leagueJson,
                 changedRosters,
                 trade.secondRosterId(),
@@ -82,17 +90,46 @@ public class TradeAnalyzer {
         );
 
         return new Result(
-                new TeamImpact(
-                        trade.firstRosterId(),
-                        firstBefore,
-                        firstAfter
-                ),
-                new TeamImpact(
-                        trade.secondRosterId(),
-                        secondBefore,
-                        secondAfter
-                )
+                teamImpact(trade.firstRosterId(), firstBefore, firstAfter),
+                teamImpact(trade.secondRosterId(), secondBefore, secondAfter)
         );
+    }
+
+    private static TeamImpact teamImpact(
+            int rosterId,
+            LineupReader.RosterLineup before,
+            LineupReader.RosterLineup after
+    ) {
+        Set<String> missingIds = new LinkedHashSet<>(before.missingProjectionIds());
+        missingIds.addAll(after.missingProjectionIds());
+
+        return new TeamImpact(
+                rosterId, before.lineup(), after.lineup(), List.copyOf(missingIds)
+        );
+    }
+
+    private static void validateTradedProjections(
+            TradeSelection trade,
+            Map<String, Projection> projections,
+            JsonNode players
+    ) {
+        List<String> missingPlayers = new ArrayList<>();
+
+        for (String playerId : List.of(trade.firstPlayerId(), trade.secondPlayerId())) {
+            if (projections.get(playerId) == null) {
+                missingPlayers.add(LeagueParser.describePlayer(players, playerId));
+            }
+        }
+
+        // Omitting an unprojected traded player would turn an unknown forecast
+        // into an apparent gain or loss, even when other starters can be filled.
+        if (!missingPlayers.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Cannot analyze this trade because a selected player has no projection:\n"
+                    + String.join("\n", missingPlayers)
+                    + "\nChoose different players or load projections for another week."
+            );
+        }
     }
 
     public static String simulate(
